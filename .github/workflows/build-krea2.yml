@@ -27,6 +27,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Prepare Android SDK directory
+        run: |
+          sudo mkdir -p /usr/local/lib/android
+          sudo chown -R "$USER" /usr/local/lib/android
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
