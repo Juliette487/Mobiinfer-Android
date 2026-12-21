@@ -887,7 +887,17 @@ class ModelManagerActivity : AppCompatActivity() {
                         null
                     }
                     val device = "Firmware=${Build.DISPLAY} kernel=${System.getProperty("os.version")}\n"
-                    val built = DiagnosticReportBuilder.buildReport(snapshot, device + exit.orEmpty() + probe + logs)
+                    // Text-to-image failures are traced in CriticalLog; without it
+                    // the logcat tail is only DSP queue spam or UI frames.
+                    val critical = runCatching {
+                        CriticalLog.text(applicationContext).takeLast(16000)
+                    }.getOrDefault("")
+                    val criticalSection = if (critical.isNotBlank()) {
+                        "\n=== Critical pipeline log (tail) ===\n" + critical + "\n"
+                    } else {
+                        ""
+                    }
+                    val built = DiagnosticReportBuilder.buildReport(snapshot, device + exit.orEmpty() + probe + logs + criticalSection)
                     val stagedUri = try {
                         val exportDir = File(cacheDir, "chat_exports").apply { mkdirs() }
                         exportDir.listFiles()?.forEach { old ->
