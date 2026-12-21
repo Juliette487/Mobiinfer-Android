@@ -19,7 +19,7 @@ jobs:
       - name: Free disk space
         uses: jlumbroso/free-disk-space@main
         with:
-          android: true
+          android: false
           tool-cache: false
           docker-images: true
           swap-storage: true
@@ -27,25 +27,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare Android SDK directory
-        run: |
-          sudo mkdir -p /usr/local/lib/android
-          sudo chown -R "$USER" /usr/local/lib/android
-
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Trim preinstalled Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "SDK=$SDK"
+          ls "$SDK" || true
+          sudo rm -rf "$SDK/system-images" "$SDK/emulator" "$SDK/ndk" "$SDK/sources" || true
+          du -sh "$SDK" 2>/dev/null || true
 
       - name: Install Android packages
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
-                     "cmake;4.1.2" "ndk;27.0.12077973"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
+          echo "sdkmanager: $SDKM"
+          test -n "$SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+                  "cmake;4.1.2" "ndk;27.0.12077973"
 
       - name: Install Hexagon SDK Community Edition 6.6.0.0
         run: |
@@ -81,6 +85,7 @@ jobs:
           retention-days: 14
 
       - name: Publish APK as prerelease
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: krea2-dev-${{ github.run_number }}
