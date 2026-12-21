@@ -240,6 +240,14 @@ android {
             // Debug builds ship on their own update channel (see update.json's
             // "debug" block); the suffix keeps them distinguishable on-device.
             versionNameSuffix = "-debug"
+            // Optional side-by-side install for Krea 2 test builds: a debug
+            // APK is signed with the debug key and cannot update a release
+            // install anyway (and would force an uninstall that wipes the
+            // downloaded models), so CI builds pass -PkreaDevIdSuffix=1 to
+            // install as com.mobiinfer.demo.kreadev next to the real app.
+            if (providers.gradleProperty("kreaDevIdSuffix").orNull == "1") {
+                applicationIdSuffix = ".kreadev"
+            }
         }
         release {
             // Keep ProGuard/R8 disabled: the app calls native JNI symbols and

@@ -1,0 +1,84 @@
+name: Build Krea 2 dev APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "krea2-dev" ]
+    paths:
+      - "Android-App/**"
+      - ".github/workflows/build-krea2.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          android: true
+          tool-cache: false
+          docker-images: true
+          swap-storage: true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+                     "cmake;4.1.2" "ndk;27.0.12077973"
+
+      - name: Install Hexagon SDK Community Edition 6.6.0.0
+        run: |
+          curl -L --retry 3 -o /tmp/hexagon-sdk.tar.xz \
+            https://github.com/snapdragon-toolchain/hexagon-sdk/releases/download/v6.6.0.0/hexagon-sdk-v6.6.0.0-amd64-lnx.tar.xz
+          echo "4a916e42c1dab9efdf2e58773f901ea780fa43c907bf054ab76572a3b3d942f4  /tmp/hexagon-sdk.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/hexagon"
+          tar -xJf /tmp/hexagon-sdk.tar.xz -C "$HOME/hexagon"
+          rm -f /tmp/hexagon-sdk.tar.xz
+          TOOLS_ROOT=$(find "$HOME/hexagon" -type d -name '19.0.07' | head -n 1)
+          test -n "$TOOLS_ROOT"
+          SDK_ROOT=$(cd "$TOOLS_ROOT/../../.." && pwd)
+          echo "HEXAGON_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "HEXAGON_TOOLS_ROOT=$TOOLS_ROOT" >> "$GITHUB_ENV"
+          echo "Hexagon SDK: $SDK_ROOT"
+          echo "Hexagon tools: $TOOLS_ROOT"
+
+      - name: Build debug APK (Krea 2 dev)
+        working-directory: Android-App/MobiInfer-Android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace \
+            -PkreaDevIdSuffix=1 \
+            -PhtpSkels=v81 \
+            -PhtpLto=thin \
+            -PnativeBuildJobs=2
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobiinfer-krea2-dev
+          path: Android-App/MobiInfer-Android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      - name: Publish APK as prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: krea2-dev-${{ github.run_number }}
+          name: MobiInfer Krea 2 dev build #${{ github.run_number }}
+          prerelease: true
+          files: Android-App/MobiInfer-Android/app/build/outputs/apk/debug/*.apk

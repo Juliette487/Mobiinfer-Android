@@ -90,14 +90,28 @@ object ModelDownloadMirrors {
         model: ModelInfo,
         relativePath: String,
         preferGlobal: Boolean,
-    ): List<RemoteMirrorSource> = buildFileSources(
-        msRepo = model.msRepo,
-        msBranch = model.msBranch,
-        hfRepo = model.hfRepo,
-        hfBranch = model.hfBranch,
-        relativePath = relativePath,
-        preferGlobal = preferGlobal,
-    )
+    ): List<RemoteMirrorSource> {
+        // Per-file override: shared accessory files (text encoder, VAE) may
+        // live in a different repo than the model's diffusion checkpoint.
+        model.extraFileSources[relativePath]?.let { override ->
+            return buildFileSources(
+                msRepo = override.msRepo ?: model.msRepo,
+                msBranch = model.msBranch,
+                hfRepo = override.hfRepo ?: model.hfRepo,
+                hfBranch = model.hfBranch,
+                relativePath = override.remotePath ?: relativePath,
+                preferGlobal = preferGlobal,
+            )
+        }
+        return buildFileSources(
+            msRepo = model.msRepo,
+            msBranch = model.msBranch,
+            hfRepo = model.hfRepo,
+            hfBranch = model.hfBranch,
+            relativePath = relativePath,
+            preferGlobal = preferGlobal,
+        )
+    }
 
     /**
      * Tries each ordered manifest mirror source sequentially until one yields
