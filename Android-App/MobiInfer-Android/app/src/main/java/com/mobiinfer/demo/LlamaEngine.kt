@@ -816,7 +816,10 @@ class LlamaEngine private constructor(
                         model = model,
                         relativePath = name,
                         preferGlobal = preferGlobalMirrors,
-                    ).map { FileSource(it.label, URL(it.url)) }
+                    ).map { FileSource(it.label, URL(it.url)) }.toMutableList()
+                    model.extraFileSources[name]?.directUrl?.let { mirrorUrl ->
+                        extraSources.add(FileSource("hf-mirror", URL(mirrorUrl)))
+                    }
                     if (extraSources.isEmpty()) {
                         throw RuntimeException("Model ${model.id} has extraFile $name but no valid remote repo")
                     }
