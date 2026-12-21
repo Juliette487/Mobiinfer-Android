@@ -84,6 +84,7 @@ jobs:
             -PkreaDevIdSuffix=1 \
             -PhtpSkels=v81 \
             -PhtpLto=thin \
+            -PkreaBuildLabel=k${{ github.run_number }} \
             -PnativeBuildJobs=2
 
       - name: Upload APK artifact
