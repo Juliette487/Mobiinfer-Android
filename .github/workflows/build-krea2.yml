@@ -32,6 +32,7 @@ jobs:
           mkdir -p "$HOME/.android"
           base64 -d .github/debug.keystore.b64 > "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
+          base64 -d .github/debug.keystore.b64 > "$GITHUB_WORKSPACE/.github/debug.keystore"
 
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -85,6 +86,10 @@ jobs:
             -PhtpSkels=v81 \
             -PhtpLto=thin \
             -PkreaBuildLabel=k${{ github.run_number }} \
+            -PkreaDebugKeystore=$GITHUB_WORKSPACE/.github/debug.keystore \
+            -PkreaDebugStorePassword=android \
+            -PkreaDebugKeyAlias=androiddebugkey \
+            -PkreaDebugKeyPassword=android \
             -PnativeBuildJobs=2
 
       - name: Upload APK artifact
