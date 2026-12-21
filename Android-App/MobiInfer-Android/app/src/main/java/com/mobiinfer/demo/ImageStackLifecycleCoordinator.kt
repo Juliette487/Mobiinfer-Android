@@ -207,15 +207,9 @@ internal class ImageStackLifecycleCoordinator(
                     vaePath = LlamaEngine.imageVaePath(ctx, imageModel),
                     tokenizerPath = LlamaEngine.imageTokenizerPath(ctx, imageModel),
                     nThreads = 0,
-                    // Krea 2's Qwen3-VL-4B text encoder + 7.2GB DiT do not both
-                    // fit the DSP side together (white frames + adsp queue
-                    // timeouts when te=HTP0); keep the TE on CPU for Krea 2 and
-                    // let auto-fit place the DiT parameters.
-                    backend = if (imageModel.id.startsWith("sd-krea2")) {
-                        "diffusion=HTP0,te=cpu,vae=HTP0"
-                    } else {
-                        "diffusion=HTP0,te=HTP0,vae=HTP0"
-                    },
+                    // Krea 2 uses the validated all-HTP recipe (MXFP4 DiT +
+                    // Q4_0 Qwen3-VL-4B + Wan VAE); Hexagon cannot run K-quant.
+                    backend = "diffusion=HTP0,te=HTP0,vae=HTP0",
                 )
             }
         } finally {
