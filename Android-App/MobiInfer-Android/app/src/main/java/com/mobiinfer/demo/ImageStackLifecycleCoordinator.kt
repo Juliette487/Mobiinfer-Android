@@ -207,9 +207,15 @@ internal class ImageStackLifecycleCoordinator(
                     vaePath = LlamaEngine.imageVaePath(ctx, imageModel),
                     tokenizerPath = LlamaEngine.imageTokenizerPath(ctx, imageModel),
                     nThreads = 0,
-                    // Krea 2 uses the validated all-HTP recipe (MXFP4 DiT +
-                    // Q4_0 Qwen3-VL-4B + Wan VAE); Hexagon cannot run K-quant.
-                    backend = "diffusion=HTP0,te=HTP0,vae=HTP0",
+                    // Krea 2: DiT + TE run on HTP (validated MXFP4/Q4_0 weights),
+                    // but our sdcpp-hexagon fork hangs in the HTP Wan-VAE decode
+                    // (no direct-conv/fused upscale path like happyyzy's fork),
+                    // so decode the VAE on CPU for now.
+                    backend = if (imageModel.id.startsWith("sd-krea2")) {
+                        "diffusion=HTP0,te=HTP0,vae=cpu"
+                    } else {
+                        "diffusion=HTP0,te=HTP0,vae=HTP0"
+                    },
                 )
             }
         } finally {
