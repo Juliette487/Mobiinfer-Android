@@ -212,6 +212,18 @@ android {
     // If those properties aren't set the release build still works but produces
     // an unsigned apk - useful e.g. on CI without secrets.
     signingConfigs {
+        // Fixed debug key checked into the repo: AGP's implicit debug config
+        // generates a fresh ~/.android/debug.keystore on every clean CI runner,
+        // which made every dev build un-updatable over the previous one.
+        val fixedDebug = file("../debug.keystore")
+        if (fixedDebug.exists()) {
+            getByName("debug").apply {
+                storeFile = fixedDebug
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         create("release") {
             val keystorePath = providers.gradleProperty("MINICPMV_KEYSTORE").orNull
             if (!keystorePath.isNullOrBlank()) {
