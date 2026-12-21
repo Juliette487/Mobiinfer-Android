@@ -253,6 +253,19 @@ android {
             if (providers.gradleProperty("kreaDevIdSuffix").orNull == "1") {
                 applicationIdSuffix = ".kreadev"
             }
+            // Explicit debug signing: relying on ~/.android/debug.keystore did
+            // not work on GitHub runners (AGP still generated a fresh key per
+            // build), so CI passes the committed keystore path explicitly.
+            val kreaKs = providers.gradleProperty("kreaDebugKeystore").orNull
+            if (!kreaKs.isNullOrBlank()) {
+                signingConfigs.create("kreaDebug") {
+                    storeFile = file(kreaKs)
+                    storePassword = providers.gradleProperty("kreaDebugStorePassword").orNull ?: "android"
+                    keyAlias = providers.gradleProperty("kreaDebugKeyAlias").orNull ?: "androiddebugkey"
+                    keyPassword = providers.gradleProperty("kreaDebugKeyPassword").orNull ?: "android"
+                }
+                signingConfig = signingConfigs.getByName("kreaDebug")
+            }
         }
         release {
             // Keep ProGuard/R8 disabled: the app calls native JNI symbols and
