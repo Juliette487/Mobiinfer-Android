@@ -87,6 +87,8 @@ data class ExtraFileSource(
     val hfRepo: String? = null,
     val msRepo: String? = null,
     val remotePath: String? = null,
+    /** Extra candidate URL (e.g. hf-mirror.com) raced alongside the repo. */
+    val directUrl: String? = null,
 )
 
 data class ModelInfo(
@@ -479,6 +481,13 @@ data class ModelInfo(
          * model asking for a picture does not pull ~16 GB over a phone link.
          */
         const val DEFAULT_IMAGE_MODEL_ID = "sd-moss-image-q4"
+
+        /**
+         * HuggingFace mirror used as an extra candidate source for models that
+         * only publish on HuggingFace (Krea 2): huggingface.co is not reachable
+         * from mainland China without a proxy, hf-mirror.com is.
+         */
+        private const val MIRROR_HF = "https://hf-mirror.com"
 
         // This NPU branch ships the Qwen3-VL-4B demo model plus the Hexagon
         // MoE bundles (Qwen4-35B-A3B, MiniCPM-V 4.7, Qwen3.5-35B-A3B,
@@ -873,6 +882,7 @@ data class ModelInfo(
                 ggufRemoteName = "TURBO/Krea-2-Turbo-Q4_K_M.gguf",
                 hfRepo = "realrebelai/KREA-2_GGUFs",
                 hfBranch = "main",
+                directGgufUrl = MIRROR_HF + "/realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf",
                 extraFiles = listOf(
                     "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
                     "wan_2.1_vae.safetensors"
@@ -880,11 +890,13 @@ data class ModelInfo(
                 extraFileSources = mapOf(
                     "Qwen3VL-4B-Instruct-Q4_K_M.gguf" to ExtraFileSource(
                         hfRepo = "Qwen/Qwen3-VL-4B-Instruct-GGUF",
-                        remotePath = "Qwen3VL-4B-Instruct-Q4_K_M.gguf"
+                        remotePath = "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+                        directUrl = MIRROR_HF + "/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf"
                     ),
                     "wan_2.1_vae.safetensors" to ExtraFileSource(
                         hfRepo = "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
-                        remotePath = "split_files/vae/wan_2.1_vae.safetensors"
+                        remotePath = "split_files/vae/wan_2.1_vae.safetensors",
+                        directUrl = MIRROR_HF + "/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors"
                     )
                 ),
                 ggufBytes = 7_216_993_376L,
@@ -903,6 +915,7 @@ data class ModelInfo(
                 ggufRemoteName = "BASE/Krea-2-Base-Q4_K_M.gguf",
                 hfRepo = "realrebelai/KREA-2_GGUFs",
                 hfBranch = "main",
+                directGgufUrl = MIRROR_HF + "/realrebelai/KREA-2_GGUFs/resolve/main/BASE/Krea-2-Base-Q4_K_M.gguf",
                 extraFiles = listOf(
                     "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
                     "wan_2.1_vae.safetensors"
@@ -910,11 +923,13 @@ data class ModelInfo(
                 extraFileSources = mapOf(
                     "Qwen3VL-4B-Instruct-Q4_K_M.gguf" to ExtraFileSource(
                         hfRepo = "Qwen/Qwen3-VL-4B-Instruct-GGUF",
-                        remotePath = "Qwen3VL-4B-Instruct-Q4_K_M.gguf"
+                        remotePath = "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+                        directUrl = MIRROR_HF + "/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf"
                     ),
                     "wan_2.1_vae.safetensors" to ExtraFileSource(
                         hfRepo = "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
-                        remotePath = "split_files/vae/wan_2.1_vae.safetensors"
+                        remotePath = "split_files/vae/wan_2.1_vae.safetensors",
+                        directUrl = MIRROR_HF + "/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors"
                     )
                 ),
                 ggufBytes = 7_259_460_832L,
