@@ -240,6 +240,11 @@ android {
             // Debug builds ship on their own update channel (see update.json's
             // "debug" block); the suffix keeps them distinguishable on-device.
             versionNameSuffix = "-debug"
+            // CI passes the run number so a diagnostics report identifies the
+            // exact build (e.g. 0.5.10-debug-k11).
+            providers.gradleProperty("kreaBuildLabel").orNull
+                ?.takeIf { it.isNotBlank() }
+                ?.let { versionNameSuffix = "$versionNameSuffix-$it" }
             // Optional side-by-side install for Krea 2 test builds: a debug
             // APK is signed with the debug key and cannot update a release
             // install anyway (and would force an uninstall that wipes the
