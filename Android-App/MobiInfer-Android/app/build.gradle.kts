@@ -333,9 +333,21 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 fun runCmd(vararg args: String) {
-    val proc = ProcessBuilder(*args).inheritIO().start()
+    // Tee the child's stdout/stderr into a log file so a failure message can
+    // carry the last lines: with Gradle's rich console the inherited output is
+    // otherwise swallowed and the CI log only says "Command failed".
+    val logFile = file("build/runCmd.log")
+    logFile.parentFile.mkdirs()
+    val proc = ProcessBuilder(*args)
+        .redirectErrorStream(true)
+        .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
+        .start()
     val rc = proc.waitFor()
-    if (rc != 0) error("Command failed (rc=$rc): ${args.joinToString(" ")}")
+    if (rc != 0) {
+        val tail = runCatching { logFile.readLines().takeLast(120).joinToString("\n") }
+            .getOrDefault("(could not read ${logFile.absolutePath})")
+        error("Command failed (rc=$rc): ${args.joinToString(" ")}\n---- output tail ----\n$tail")
+    }
 }
 
 val sdkRoot: String = System.getenv("ANDROID_HOME")
