@@ -892,7 +892,7 @@ class ModelManagerActivity : AppCompatActivity() {
                     val critical = runCatching {
                         val trail = CriticalLog.text(applicationContext)
                         val probes = trail.lineSequence()
-                            .filter { it.contains("KREA2_PROBE") }
+                            .filter { it.contains("KREA2_") }
                             .toList().takeLast(160).joinToString("\n")
                         (if (probes.isNotBlank()) "=== Numeric probes ===\n$probes\n" else "") +
                             trail.takeLast(16000)

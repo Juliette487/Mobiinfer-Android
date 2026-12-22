@@ -727,6 +727,7 @@ namespace Krea2 {
               config(Krea2Config::detect_from_weights(tensor_storage_map, prefix)) {
             const char* probe = std::getenv("IMAGEGEN_KREA2_LINEAR_PROBE");
             set_krea2_linear_probe(probe != nullptr && probe[0] == '1');
+            LOG_INFO("KREA2_LINEAR_PROBE enabled=%d", probe != nullptr && probe[0] == '1');
             model = Krea2Model(config);
             model.init(params_ctx, tensor_storage_map, prefix);
         }
@@ -775,7 +776,7 @@ namespace Krea2 {
                 return sd::Tensor<float>({2, 2, config.axes_dim_sum / 2, pos_len}, std::move(pe_vec));
             }));
 
-            auto runner_ctx  = get_context();
+            auto runner_ctx  = get_context(gf);
             ggml_tensor* out = model.forward(&runner_ctx, x, timesteps, context, pe, ref_latents, ref_image_params.force_ref_timestep_zero);
             ggml_build_forward_expand(gf, out);
             return gf;
