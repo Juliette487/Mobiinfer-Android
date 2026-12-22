@@ -2513,6 +2513,17 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
                                                         ? denoiser->noise_scaling(sigmas[0], noise, sampling_init_latent)
                                                         : sampling_init_latent;
     sd::Tensor<float> denoised                    = x_t;
+    const bool sampling_probe = version == VERSION_KREA2;
+    if (sampling_probe) {
+        log_krea2_tensor_stats("text_crossattn", cond.c_crossattn);
+        log_krea2_tensor_stats("text_vector", cond.c_vector);
+        for (size_t i = 0; i < cond.extra_c_crossattns.size(); ++i) {
+            const auto label = "text_extra_" + std::to_string(i);
+            log_krea2_tensor_stats(label.c_str(), cond.extra_c_crossattns[i]);
+        }
+        log_krea2_tensor_stats("initial_noise", noise);
+        log_krea2_tensor_stats("initial_x_t", x_t);
+    }
 
     auto denoise = [&](const sd::Tensor<float>& x, float sigma, int step) -> sd::guidance::GuiderOutput {
         if (get_cancel_flag() == SD_CANCEL_ALL) {
@@ -2525,6 +2536,10 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
             last_progress_us = ggml_time_us();
         }
 
+        const std::string probe_prefix = "step_" + std::to_string(step) + "_";
+        if (sampling_probe) {
+            log_krea2_tensor_stats((probe_prefix + "sampler_input").c_str(), x);
+        }
         std::vector<float> scaling = denoiser->get_scalings(sigma);
         GGML_ASSERT(scaling.size() == 3);
         float c_skip = scaling[0];
@@ -2594,6 +2609,12 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
         sd_sample::SampleStepCacheDispatcher step_cache(cache_runtime, step, sigma);
         std::vector<sd::Tensor<float>> controls;
         DiffusionParams diffusion_params;
+        if (sampling_probe) {
+            LOG_INFO("KREA2_PROBE step=%d sigma=%.9g c_skip=%.9g c_out=%.9g c_in=%.9g",
+                     step, sigma, c_skip, c_out, c_in);
+            log_krea2_tensor_stats((probe_prefix + "dit_input").c_str(), noised_input);
+            log_krea2_tensor_stats((probe_prefix + "timesteps").c_str(), timesteps_tensor);
+        }
         diffusion_params.x                = &noised_input;
         diffusion_params.timesteps        = &timesteps_tensor;
         diffusion_params.ref_image_params = ref_image_params;
@@ -2866,6 +2887,9 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
             }
         }
 
+        if (sampling_probe) {
+            log_krea2_tensor_stats((probe_prefix + "dit_cond_output").c_str(), cond_out);
+        }
         if (uncond_out.empty() && !uncond.empty()) {
             if (!skip_uncond) {
                 const std::vector<int>* uncond_skip_layers = nullptr;
@@ -2931,7 +2955,13 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
             return {};
         }
 
+        if (sampling_probe) {
+            log_krea2_tensor_stats((probe_prefix + "guided_pred").c_str(), guided.pred);
+        }
         denoised = guided.pred * c_out + x * c_skip;
+        if (sampling_probe) {
+            log_krea2_tensor_stats((probe_prefix + "denoised").c_str(), denoised);
+        }
         sd::guidance::GuiderOutput output;
         output.pred = denoised;
         if (needs_uncond_denoised) {
@@ -2975,6 +3005,7 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
         return {};
     }
 
+    if (sampling_probe) log_krea2_tensor_stats("sampler_final_before_transform", x0_opt);
     auto x0 = std::move(x0_opt);
     sd_sample::log_sample_cache_summary(cache_runtime, steps);
     if (inverse_noise_scaling) {

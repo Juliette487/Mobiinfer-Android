@@ -890,7 +890,12 @@ class ModelManagerActivity : AppCompatActivity() {
                     // Text-to-image failures are traced in CriticalLog; without it
                     // the logcat tail is only DSP queue spam or UI frames.
                     val critical = runCatching {
-                        CriticalLog.text(applicationContext).takeLast(16000)
+                        val trail = CriticalLog.text(applicationContext)
+                        val probes = trail.lineSequence()
+                            .filter { it.contains("KREA2_PROBE") }
+                            .toList().takeLast(160).joinToString("\n")
+                        (if (probes.isNotBlank()) "=== Numeric probes ===\n$probes\n" else "") +
+                            trail.takeLast(16000)
                     }.getOrDefault("")
                     val criticalSection = if (critical.isNotBlank()) {
                         "\n=== Critical pipeline log (tail) ===\n" + critical + "\n"
