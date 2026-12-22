@@ -356,12 +356,28 @@ imagegen_ctx * imagegen_init(const imagegen_params * params) {
     // sdcpp's auto-fit.
     static std::string derived_params_backend;
     derived_params_backend.clear();
+    // IMAGEGEN_ALL_HTP=1 opts out of the MOSS-tuned derivation below and leaves
+    // params placement to sdcpp's auto-fit, exactly like the reference
+    // "diffusion=HTP0,te=HTP0,vae=HTP0" recipe (Krea 2 on Hexagon). With the
+    // derived params backend the Wan VAE decodes on CPU and produces white
+    // frames, and the DiT streams from disk every step (10x+ slower).
+    const bool all_htp = []() {
+        const char * e = getenv("IMAGEGEN_ALL_HTP");
+        return e != nullptr && e[0] == '1';
+    }();
     if (params->params_backend != nullptr && params->params_backend[0] != '\0') {
         sp.params_backend = params->params_backend;
-    } else if (params->backend != nullptr &&
+    } else if (!all_htp && params->backend != nullptr &&
                std::string(params->backend).find("te=HTP") != std::string::npos) {
         derived_params_backend = "diffusion=disk,te=HTP0,vae=cpu";
         sp.params_backend      = derived_params_backend.c_str();
+    }
+    // The reference Hexagon recipe passes --fa (flash_attn_mode = "on"); the
+    // default (nullptr) honors the legacy flash_attn=false, leaving attention
+    // on the slow/incorrect path for Krea 2 on the NPU.
+    if (all_htp) {
+        const char * fa_env = getenv("IMAGEGEN_FLASH_ATTN_MODE");
+        sp.flash_attn_mode = (fa_env != nullptr && fa_env[0] != '\0') ? fa_env : "on";
     }
     // Direct conv is on by default here. sdcpp's probe only accepts it on Vulkan,
     // MUSA and CUDA/ROCm, so on HTP it would never be chosen on its own; the
