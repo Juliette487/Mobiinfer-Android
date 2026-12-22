@@ -212,6 +212,9 @@ class ImageEngine private constructor(
     private var hexagonArchReason: String = ""
 
     private external fun nativeSetenv(key: String, value: String)
+
+    /** Sets a native env var read by imagegen_init(); call before loadModel. */
+    fun setNativeEnv(key: String, value: String) = nativeSetenv(key, value)
     private external fun nativeInit(
         diffusionModelPath: String, llmPath: String, vaePath: String,
         tokenizerPath: String, nThreads: Int, backend: String, hexagonArch: String
