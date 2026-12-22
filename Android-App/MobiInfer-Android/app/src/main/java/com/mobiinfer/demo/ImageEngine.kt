@@ -352,8 +352,21 @@ class ImageEngine private constructor(
      * engine, so a recreated engine does not leave a dangling listener.
      */
     internal class Bridge(@Volatile var engine: ImageEngine?) {
+        private var lastLoggedStage = -1
+        private var lastLoggedStep = -1
+
         @Suppress("unused")  // called from native
         fun onStep(pass: Int, stage: Int, step: Int, steps: Int, elapsedMs: Double): Boolean {
+            // Record each stage/step transition in CriticalLog so a hang can be
+            // placed (text encode vs denoise step N/8 vs VAE decode).
+            if (stage != lastLoggedStage || step != lastLoggedStep) {
+                lastLoggedStage = stage
+                lastLoggedStep = step
+                CriticalLog.log(
+                    "imagegen",
+                    "step pass=$pass stage=$stage $step/$steps elapsedMs=${elapsedMs.toLong()}"
+                )
+            }
             val current = engine ?: return true
             // Timings are recorded even when no UI is listening: they belong
             // to the engine, and the listener is installed late (after a model
