@@ -279,6 +279,7 @@ public:
                                                                                                prefix,
                                                                                                forward_params);
             }
+            ctx->capture_probe_tensor(prefix, out);
             return out;
         }
         if (has_weight_scale) {
@@ -303,6 +304,7 @@ public:
             if (b != nullptr) {
                 out = ggml_add_inplace(ctx->ggml_ctx, out, b);
             }
+            ctx->capture_probe_tensor(prefix, out);
             return out;
         }
         if (ctx->weight_adapter) {
@@ -314,6 +316,7 @@ public:
         } else {
             out = ggml_ext_linear(ctx->ggml_ctx, x, w, linear_bias, force_prec_f32, scale);
         }
+        ctx->capture_probe_tensor(prefix, out);
         return out;
     }
 };

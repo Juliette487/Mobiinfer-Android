@@ -1,6 +1,7 @@
 #ifndef __SD_CORE_GGML_RUNNER_H__
 #define __SD_CORE_GGML_RUNNER_H__
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -80,10 +81,35 @@ struct GGMLRunnerContext {
     float ip_scale                                                   = 1.0f;
     std::shared_ptr<WeightAdapter> weight_adapter                    = nullptr;
     std::vector<std::pair<ggml_tensor*, std::string>>* debug_tensors = nullptr;
+    bool krea2_linear_probe = false;
     std::function<ggml_tensor*(const std::string&)> get_cache_tensor;
     std::function<void(const std::string&, ggml_tensor*)> cache_tensor;
     std::function<void(ggml_tensor*, const void*)> set_backend_tensor_data;
     std::map<std::pair<ggml_tensor*, int>, ggml_tensor*> int8_convrot_cache;
+
+    void capture_probe_tensor(const std::string& name, ggml_tensor* tensor) {
+        if (!krea2_linear_probe || debug_tensors == nullptr || tensor == nullptr || ggml_nelements(tensor) == 0) {
+            return;
+        }
+        const int64_t count = std::min<int64_t>(64, ggml_nelements(tensor));
+        const int64_t offsets[3] = {0, std::max<int64_t>(0, (ggml_nelements(tensor) - count) / 2),
+                                    std::max<int64_t>(0, ggml_nelements(tensor) - count)};
+        if (tensor->type != GGML_TYPE_F32 && tensor->type != GGML_TYPE_F16 && tensor->type != GGML_TYPE_BF16) {
+            return;
+        }
+        for (int i = 0; i < 3; ++i) {
+            ggml_tensor* sample = ggml_view_1d(ggml_ctx, tensor, count, offsets[i] * ggml_type_size(tensor->type) / ggml_blck_size(tensor->type));
+            if (sample->type != GGML_TYPE_F32) {
+                sample = ggml_cast(ggml_ctx, sample, GGML_TYPE_F32);
+            }
+            sample = ggml_cont(ggml_ctx, sample);
+            if (graph != nullptr) {
+                ggml_build_forward_expand(graph, sample);
+            }
+            ggml_set_output(sample);
+            debug_tensors->push_back({sample, "KREA2_LINEAR_PROBE:" + name + ":sample" + std::to_string(i)});
+        }
+    }
 
     void capture_tensor(const std::string& name, ggml_tensor* tensor) {
         if (debug_tensors == nullptr || tensor == nullptr) {
@@ -187,6 +213,7 @@ protected:
 
     bool flash_attn_enabled    = false;
     bool sage_attn_enabled     = false;
+    bool krea2_linear_probe    = false;
     float linear_scale         = 0.f;
     float attn_scale           = 0.f;
     bool conv2d_direct_enabled = false;
@@ -367,6 +394,8 @@ public:
     void set_flash_attention_enabled(bool enabled) {
         flash_attn_enabled = enabled;
     }
+
+    void set_krea2_linear_probe(bool enabled) { krea2_linear_probe = enabled; }
 
     void set_sage_attention_enabled(bool enabled) {
         if (sage_attn_enabled != enabled) {

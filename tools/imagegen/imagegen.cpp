@@ -378,6 +378,13 @@ imagegen_ctx * imagegen_init(const imagegen_params * params) {
     if (all_htp) {
         const char * fa_env = getenv("IMAGEGEN_FLASH_ATTN_MODE");
         sp.flash_attn_mode = (fa_env != nullptr && fa_env[0] != '\0') ? fa_env : "on";
+        // Krea2 diagnostic builds explicitly disable SageAttention. The current
+        // Hexagon path defaults to Sage off, but pin it here and log the fact so
+        // a run cannot silently inherit a future default.
+        sp.sage_attn = false;
+        imagegen_trace("KREA2_CONFIG sage_attn=off flash_attn_mode=%s linear_probe=%s",
+                       sp.flash_attn_mode,
+                       getenv("IMAGEGEN_KREA2_LINEAR_PROBE") != nullptr ? getenv("IMAGEGEN_KREA2_LINEAR_PROBE") : "0");
     }
     // Direct conv is on by default here. sdcpp's probe only accepts it on Vulkan,
     // MUSA and CUDA/ROCm, so on HTP it would never be chosen on its own; the

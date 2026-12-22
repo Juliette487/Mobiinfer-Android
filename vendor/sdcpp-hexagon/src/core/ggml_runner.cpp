@@ -7,6 +7,7 @@
 #include "core/ggml_extend.h"
 #include "core/ggml_extend_backend.h"
 #include "core/ggml_runner.h"
+#include "core/krea2_probe.hpp"
 #include "core/ggml_tensor_utils.h"
 #include "core/layer_split_partition.h"
 #include "core/segment_graph_bindings.h"
@@ -918,6 +919,7 @@ bool GGMLRunner::execute_segment(ggml_cgraph* graph, int n_threads) {
         return false;
     }
     const std::string description = get_desc();
+    bool first_krea2_nonfinite = false;
     if (!debug_tensors.empty()) {
         std::unordered_set<const ggml_tensor*> graph_tensors;
         const int leaf_count = ggml_graph_cut::leaf_count(graph);
@@ -951,7 +953,21 @@ bool GGMLRunner::execute_segment(ggml_cgraph* graph, int n_threads) {
                 continue;
             }
             auto debug_tensor = make_sd_tensor_from_ggml<float>(tensor);
-            print_sd_tensor(debug_tensor, false, entry.second.c_str());
+            if (entry.second.rfind("KREA2_LINEAR_PROBE:", 0) == 0) {
+                int64_t first_bad = -1;
+                int64_t nan = 0;
+                int64_t inf = 0;
+                for (int64_t i = 0; i < debug_tensor.numel(); ++i) {
+                    const float value = debug_tensor.data()[i];
+                    if (std::isnan(value)) { ++nan; if (first_bad < 0) first_bad = i; }
+                    else if (!std::isfinite(value)) { ++inf; if (first_bad < 0) first_bad = i; }
+                }
+                if (first_bad >= 0 && !first_krea2_nonfinite) {
+                    first_krea2_nonfinite = true;
+                    LOG_ERROR("KREA2_LINEAR_FIRST_NONFINITE name=%s sample_index=%" PRId64 " nan=%" PRId64 " inf=%" PRId64,
+                              entry.second.c_str(), first_bad, nan, inf);
+                }
+            }
         }
     }
 

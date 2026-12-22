@@ -725,6 +725,8 @@ namespace Krea2 {
                     std::shared_ptr<RunnerWeightManager> weight_manager = nullptr)
             : DiffusionModelRunner(backend, prefix, weight_manager),
               config(Krea2Config::detect_from_weights(tensor_storage_map, prefix)) {
+            const char* probe = std::getenv("IMAGEGEN_KREA2_LINEAR_PROBE");
+            set_krea2_linear_probe(probe != nullptr && probe[0] == '1');
             model = Krea2Model(config);
             model.init(params_ctx, tensor_storage_map, prefix);
         }
