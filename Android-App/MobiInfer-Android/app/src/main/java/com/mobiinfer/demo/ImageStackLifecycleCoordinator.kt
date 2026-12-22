@@ -210,6 +210,10 @@ internal class ImageStackLifecycleCoordinator(
                 engine.setNativeEnv("IMAGEGEN_ALL_HTP", if (isKrea2) "1" else "0")
                 engine.setNativeEnv("IMAGEGEN_KREA2_PROBE", if (isKrea2) "1" else "0")
                 engine.setNativeEnv("IMAGEGEN_KREA2_LINEAR_PROBE", if (isKrea2) "1" else "0")
+                // happyyzy's working Krea2 path uses manual RoPE math. Our fork
+                // adds a fused HTP ggml_rope_apply shortcut; disable it for Krea2
+                // so the math matches the validated implementation.
+                engine.setNativeEnv("GGML_HEXAGON_NO_ROPE_APPLY", if (isKrea2) "1" else "0")
                 engine.loadModel(
                     diffusionModelPath = LlamaEngine.modelPath(ctx, imageModel),
                     llmPath = LlamaEngine.imageTextEncoderPath(ctx, imageModel),

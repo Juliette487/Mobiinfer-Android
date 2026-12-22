@@ -175,6 +175,7 @@ bool GGMLRunner::prepare_compute_graph(get_graph_cb_t get_graph,
     GGML_ASSERT(gf_out != nullptr);
 
     reset_compute_ctx();
+    krea2_nonfinite_logged = false;
     ggml_cgraph* gf = get_compute_graph(get_graph);
     if (gf == nullptr) {
         free_compute_ctx();
@@ -920,7 +921,6 @@ bool GGMLRunner::execute_segment(ggml_cgraph* graph, int n_threads) {
         return false;
     }
     const std::string description = get_desc();
-    bool first_krea2_nonfinite = false;
     if (!debug_tensors.empty()) {
         std::unordered_set<const ggml_tensor*> graph_tensors;
         const int leaf_count = ggml_graph_cut::leaf_count(graph);
@@ -938,43 +938,33 @@ bool GGMLRunner::execute_segment(ggml_cgraph* graph, int n_threads) {
             if (tensor == nullptr || graph_tensors.find(tensor) == graph_tensors.end()) {
                 continue;
             }
+            if (entry.second.rfind("KREA2_TENSOR:", 0) != 0 || krea2_nonfinite_logged) {
+                continue;
+            }
             ggml_backend_buffer_t buffer =
                 tensor->view_src != nullptr ? tensor->view_src->buffer : tensor->buffer;
             if (buffer == nullptr) {
-                LOG_WARN("%s skip debug tensor '%s': tensor buffer not set",
-                         description.c_str(),
-                         entry.second.c_str());
+                LOG_WARN("%s skip probe tensor '%s': buffer not set",
+                         description.c_str(), entry.second.c_str());
                 continue;
             }
             if (tensor->type != GGML_TYPE_F32) {
-                LOG_WARN("%s skip debug tensor '%s': only GGML_TYPE_F32 is supported, got %s",
-                         description.c_str(),
-                         entry.second.c_str(),
-                         ggml_type_name(tensor->type));
+                LOG_WARN("%s skip probe tensor '%s': only F32 supported, got %s",
+                         description.c_str(), entry.second.c_str(), ggml_type_name(tensor->type));
                 continue;
             }
-            auto debug_tensor = make_sd_tensor_from_ggml<float>(tensor);
-            if (entry.second.rfind("KREA2_LINEAR_PROBE:", 0) == 0) {
-                int64_t first_bad = -1;
-                int64_t nan = 0;
-                int64_t inf = 0;
-                for (int64_t i = 0; i < debug_tensor.numel(); ++i) {
-                    const float value = debug_tensor.data()[i];
-                    if (std::isnan(value)) { ++nan; if (first_bad < 0) first_bad = i; }
-                    else if (!std::isfinite(value)) { ++inf; if (first_bad < 0) first_bad = i; }
-                }
-                if (first_bad >= 0 && !first_krea2_nonfinite) {
-                    first_krea2_nonfinite = true;
-                    LOG_ERROR("KREA2_LINEAR_FIRST_NONFINITE name=%s sample_index=%" PRId64 " nan=%" PRId64 " inf=%" PRId64,
-                              entry.second.c_str(), first_bad, nan, inf);
-                }
-            } else if (entry.second.rfind("KREA2_LINEAR_SUM:", 0) == 0) {
-                const float sum_value = debug_tensor.data()[0];
-                if (!std::isfinite(sum_value) && !first_krea2_nonfinite) {
-                    first_krea2_nonfinite = true;
-                    LOG_ERROR("KREA2_LINEAR_FIRST_NONFINITE name=%s sum=%.9g nan=1",
-                              entry.second.c_str(), sum_value);
-                }
+            auto probe_tensor = make_sd_tensor_from_ggml<float>(tensor);
+            int64_t nan = 0;
+            int64_t inf = 0;
+            for (int64_t i = 0; i < probe_tensor.numel(); ++i) {
+                const float value = probe_tensor.data()[i];
+                if (std::isnan(value)) ++nan;
+                else if (!std::isfinite(value)) ++inf;
+            }
+            if (nan > 0 || inf > 0) {
+                krea2_nonfinite_logged = true;
+                LOG_ERROR("KREA2_LINEAR_FIRST_NONFINITE name=%s n=%" PRId64 " nan=%" PRId64 " inf=%" PRId64,
+                          entry.second.c_str(), probe_tensor.numel(), nan, inf);
             }
         }
     }

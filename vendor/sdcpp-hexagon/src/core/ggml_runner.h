@@ -91,19 +91,10 @@ struct GGMLRunnerContext {
         if (!krea2_linear_probe || debug_tensors == nullptr || tensor == nullptr || ggml_nelements(tensor) == 0) {
             return;
         }
-        ggml_tensor* probe = tensor;
-        if (!ggml_is_contiguous(probe)) {
-            probe = ggml_cont(ggml_ctx, probe);
-        }
-        if (probe->type != GGML_TYPE_F32) {
-            probe = ggml_cast(ggml_ctx, probe, GGML_TYPE_F32);
-        }
-        ggml_tensor* sum = ggml_sum(ggml_ctx, probe);
-        ggml_set_output(sum);
-        if (graph != nullptr) {
-            ggml_build_forward_expand(graph, sum);
-        }
-        debug_tensors->push_back({sum, "KREA2_LINEAR_SUM:" + name});
+        // Read-only probe: record the existing tensor pointer. No extra graph
+        // nodes and no extra retained memory; it is inspected right after the
+        // segment that produced it finishes.
+        debug_tensors->push_back({tensor, "KREA2_TENSOR:" + name});
     }
 
     void capture_tensor(const std::string& name, ggml_tensor* tensor) {
@@ -209,6 +200,7 @@ protected:
     bool flash_attn_enabled    = false;
     bool sage_attn_enabled     = false;
     bool krea2_linear_probe    = false;
+    bool krea2_nonfinite_logged = false;
     float linear_scale         = 0.f;
     float attn_scale           = 0.f;
     bool conv2d_direct_enabled = false;
