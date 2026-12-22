@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 
+#include "core/krea2_probe.hpp"
 #include "core/tensor_ggml.hpp"
 #include "model/common/block.hpp"
 #include "model/vae/vae_tiling.hpp"
@@ -377,6 +378,8 @@ public:
             LOG_ERROR("vae decode compute failed");
             return {};
         }
+        // Probe before clamping: NaN can otherwise turn into saturated white.
+        if (version == VERSION_KREA2) log_krea2_tensor_stats("vae_output_raw", output);
         if (scale_input) {
             scale_tensor_to_0_1(&output);
         }

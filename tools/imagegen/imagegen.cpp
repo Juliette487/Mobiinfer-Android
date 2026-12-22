@@ -548,6 +548,33 @@ bool imagegen_generate(imagegen_ctx * ctx,
     const sd_image_t & img = result->items[0].image;
     if (img.data != nullptr && img.width > 0 && img.height > 0) {
         int comp = img.channel > 0 ? static_cast<int>(img.channel) : 3;
+        if (ctx->sd != nullptr) {
+            // Only Krea2 currently needs the diagnostic; sample the serialized
+            // RGB(A) bytes without copying the image or logging image content.
+            uint64_t sum = 0;
+            uint64_t zero = 0;
+            uint64_t full = 0;
+            uint8_t lo = 255;
+            uint8_t hi = 0;
+            const uint64_t n = static_cast<uint64_t>(img.width) * img.height * comp;
+            for (uint64_t i = 0; i < n; ++i) {
+                const uint8_t v = img.data[i];
+                sum += v;
+                zero += (v == 0);
+                full += (v == 255);
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+            }
+            // The wrapper has no public model-version accessor here; the
+            // Krea-only marker is controlled by the environment set by Android.
+            const char * probe = std::getenv("IMAGEGEN_KREA2_PROBE");
+            if (probe != nullptr && probe[0] == '1') {
+                imagegen_trace("KREA2_PROBE png_bytes width=%u height=%u channels=%d n=%llu min=%u max=%u mean=%.6f zero=%llu full255=%llu",
+                               img.width, img.height, comp, static_cast<unsigned long long>(n),
+                               lo, hi, n ? static_cast<double>(sum) / n : 0.0,
+                               static_cast<unsigned long long>(zero), static_cast<unsigned long long>(full));
+            }
+        }
         ok = stbi_write_png(out_png_path,
                             static_cast<int>(img.width),
                             static_cast<int>(img.height),

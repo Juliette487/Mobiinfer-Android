@@ -310,6 +310,9 @@ class ImageEngine private constructor(
                 // scheduling (see sdcpp-hexagon devdocs 04-delivery §3).
                 Log.i(TAG, "Loading native library for image generation...")
                 System.loadLibrary("imagegen")
+                // Native sdcpp traces (including Krea2 numeric probes) must land
+                // in this package's diagnostic file, including the dev suffix.
+                nativeSetenv("IMAGEGEN_PIPELINE_LOG", File(context.filesDir, "pipeline.log").absolutePath)
                 nativeSetenv("GGML_HEXAGON_HOSTBUF", "1")
                 // Keep Hexagon arch scoped to imagegen via nativeInit() rather
                 // than process-global setenv("GGML_HEXAGON_ARCH", ...) so the

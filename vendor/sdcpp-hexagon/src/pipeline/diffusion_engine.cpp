@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/krea2_probe.hpp"
 #include "core/ggml_extend_backend.h"
 #include "core/ggml_graph_cut.h"
 #include "core/ggml_runner.h"
@@ -3089,10 +3090,14 @@ sd::Tensor<float> StableDiffusionGGML::decode_first_stage(const sd::Tensor<float
     if (sd_version_is_pid(version) || sd_version_is_minit2i(version) || version == VERSION_IRIS) {
         return sd::ops::clamp((x + 1.f) * 0.5f, 0.0f, 1.0f);
     }
-    auto latents                      = first_stage_model->diffusion_to_vae_latents(x);
-    auto tiling_params                = first_stage_model->resolve_tiling_params(vae_tiling_params);
+    const bool krea2_probe = version == VERSION_KREA2;
+    if (krea2_probe) log_krea2_tensor_stats("latent_diffusion", x);
+    auto latents = first_stage_model->diffusion_to_vae_latents(x);
+    if (krea2_probe) log_krea2_tensor_stats("latent_vae_input", latents);
+    auto tiling_params = first_stage_model->resolve_tiling_params(vae_tiling_params);
     const bool prefer_temporal_tiling = decode_video && latents.dim() == 5 && latents.shape()[2] > 1 &&
                                         first_stage_model->can_temporal_tile_decode();
+    bool probe_output_logged = false;
     for (;;) {
         int tile_size_w = static_cast<int>(latents.shape()[0]);
         int tile_size_h = static_cast<int>(latents.shape()[1]);
@@ -3103,6 +3108,10 @@ sd::Tensor<float> StableDiffusionGGML::decode_first_stage(const sd::Tensor<float
             return {};
         }
         auto decoded = first_stage_model->decode(n_threads, latents, tiling_params, decode_video, circular_x, circular_y);
+        if (krea2_probe && !decoded.empty() && !probe_output_logged) {
+            log_krea2_tensor_stats("vae_output_scaled", decoded);
+            probe_output_logged = true;
+        }
         if (!decoded.empty() ||
             !sd::backend_fit::prepare_vae_decode_retry_tiling(tiling_params, prefer_temporal_tiling,
                                                               first_stage_model->last_compute_status(),

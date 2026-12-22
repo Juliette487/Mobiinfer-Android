@@ -41,7 +41,10 @@ static void crit(const char *fmt, ...) {
     vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
     __android_log_print(ANDROID_LOG_INFO, TAG, "%s", msg);
-    const char *path = "/data/user/0/com.mobiinfer.demo/files/pipeline.log";
+    const char *path = getenv("IMAGEGEN_PIPELINE_LOG");
+    if (path == nullptr || path[0] == '\0') {
+        path = "/data/user/0/com.mobiinfer.demo/files/pipeline.log";
+    }
     FILE *f = fopen(path, "a");
     if (f) {
         // Timestamp in ms since boot: the phase boundaries (weights / encode /

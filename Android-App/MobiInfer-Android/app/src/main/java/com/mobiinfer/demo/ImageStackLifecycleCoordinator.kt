@@ -208,6 +208,7 @@ internal class ImageStackLifecycleCoordinator(
                 // its MOSS-tuned "diffusion=disk,te=HTP0,vae=cpu" derivation
                 // (CPU VAE decode produced white frames).
                 engine.setNativeEnv("IMAGEGEN_ALL_HTP", if (isKrea2) "1" else "0")
+                engine.setNativeEnv("IMAGEGEN_KREA2_PROBE", if (isKrea2) "1" else "0")
                 engine.loadModel(
                     diffusionModelPath = LlamaEngine.modelPath(ctx, imageModel),
                     llmPath = LlamaEngine.imageTextEncoderPath(ctx, imageModel),
