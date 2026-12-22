@@ -313,7 +313,7 @@ class ImageEngine private constructor(
                 // Native sdcpp traces (including Krea2 numeric probes) must land
                 // in this package's diagnostic file, including the dev suffix.
                 nativeSetenv("IMAGEGEN_PIPELINE_LOG", File(context.filesDir, "pipeline.log").absolutePath)
-                nativeSetenv("GGML_HEXAGON_HOSTBUF", "1")
+
                 // Keep Hexagon arch scoped to imagegen via nativeInit() rather
                 // than process-global setenv("GGML_HEXAGON_ARCH", ...) so the
                 // main llama/MoE engine's own DSP detection is never polluted.
@@ -331,14 +331,11 @@ class ImageEngine private constructor(
                 // they get the tighter value too; it is a headroom, not a
                 // reservation, and a failed allocation still surfaces as an
                 // error rather than a crash.
-                nativeSetenv("SD_CAPACITY_MARGIN_MB", "64")
-                nativeSetenv("GGML_HEXAGON_CONV2D", "1")
-                nativeSetenv("SD_TE_CUT_STRIDE", "24")
-                nativeSetenv("SD_HEXAGON_PARALLEL_LOAD", "1")
+
                 // The [seg] log line reports wstart (weight upload) against
                 // sched (DSP work); its counters only accumulate when this is
                 // set, otherwise the line prints zeros.
-                nativeSetenv("SD_PROFILE_SEGMENTS", "1")
+
                 nativeSetenv("ADSP_LIBRARY_PATH",
                     "${context.applicationInfo.nativeLibraryDir};/vendor/lib/rfsa/adsp;/system/lib/rfsa/adsp;/system/vendor/lib/rfsa/adsp")
                 nativeSetProgressListener(bridge)

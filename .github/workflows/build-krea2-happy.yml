@@ -1,0 +1,128 @@
+name: Build Krea 2 happyyzy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "krea2-happy" ]
+    paths:
+      - "Android-App/**"
+      - ".github/workflows/build-krea2-happy.yml"
+      - "tools/imagegen/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          android: false
+          tool-cache: false
+          docker-images: true
+          swap-storage: true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare pinned happyyzy engine
+        run: bash tools/imagegen/prepare-happy.sh
+
+      - name: Install fixed debug keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          base64 -d .github/debug.keystore.b64 > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          base64 -d .github/debug.keystore.b64 > "$GITHUB_WORKSPACE/.github/debug.keystore"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Trim preinstalled Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "SDK=$SDK"
+          ls "$SDK" || true
+          sudo rm -rf "$SDK/system-images" "$SDK/emulator" "$SDK/ndk" "$SDK/sources" || true
+          du -sh "$SDK" 2>/dev/null || true
+
+      - name: Install Android packages
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
+          echo "sdkmanager: $SDKM"
+          test -n "$SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+                  "cmake;4.1.2" "ndk;27.0.12077973"
+
+      - name: Install Hexagon SDK Community Edition 6.7.0.0
+        run: |
+          curl -L --retry 3 -o /tmp/hexagon-sdk.tar.xz \
+            https://github.com/snapdragon-toolchain/hexagon-sdk/releases/download/v6.7.0.0/hexagon-sdk-v6.7.0.0-amd64-lnx.tar.xz
+          echo "00725fc449916d7b9af2c2a3c6b54d61f3c872d5dbc1d3ca3fd2f839b1d5dc70  /tmp/hexagon-sdk.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/hexagon"
+          tar -xJf /tmp/hexagon-sdk.tar.xz -C "$HOME/hexagon"
+          rm -f /tmp/hexagon-sdk.tar.xz
+          HTOOLS=$(find "$HOME/hexagon" -type d -name 'HEXAGON_Tools' | head -n 1)
+          test -n "$HTOOLS"
+          TOOLS_ROOT=$(find "$HTOOLS" -maxdepth 1 -mindepth 1 -type d | sort | tail -n 1)
+          test -n "$TOOLS_ROOT"
+          SDK_ROOT=$(cd "$TOOLS_ROOT/../../.." && pwd)
+          echo "HEXAGON_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "HEXAGON_TOOLS_ROOT=$TOOLS_ROOT" >> "$GITHUB_ENV"
+          echo "Hexagon SDK: $SDK_ROOT"
+          echo "Hexagon tools: $TOOLS_ROOT"
+          ls "$TOOLS_ROOT" | head
+
+      - name: Check wrapper against pinned C API
+        run: |
+          g++ -std=c++17 -fsyntax-only tools/imagegen/imagegen.cpp -Itools/imagegen -Ivendor/sdcpp-hexagon/include -Ivendor/sdcpp-hexagon/thirdparty
+
+      - name: Build debug APK (Krea 2 dev)
+        working-directory: Android-App/MobiInfer-Android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace \
+            -PkreaDevIdSuffix=1 \
+            -PhtpSkels=v81 \
+            -PhtpLto=thin \
+            -PkreaBuildLabel=happy${{ github.run_number }} \
+            -PkreaDebugKeystore=$GITHUB_WORKSPACE/.github/debug.keystore \
+            -PkreaDebugStorePassword=android \
+            -PkreaDebugKeyAlias=androiddebugkey \
+            -PkreaDebugKeyPassword=android \
+            -PnativeBuildJobs=2
+
+      - name: Verify APK identity and engine packaging
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APK=$(find Android-App/MobiInfer-Android/app/build/outputs/apk/debug -name '*.apk' | head -1)
+          "$SDK/build-tools/36.0.0/aapt" dump badging "$APK" | head -1 | tee /tmp/package.txt
+          grep -q "name='com.mobiinfer.demo.kreadev'" /tmp/package.txt
+          "$SDK/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          unzip -l "$APK" | grep -E 'lib(imagegen|stable-diffusion|ggml-htp-img-v81)\.so'
+          unzip -p "$APK" lib/arm64-v8a/libimagegen.so | strings | grep 'HAPPY_ENGINE sdcpp='
+          unzip -p "$APK" lib/arm64-v8a/libstable-diffusion.so | strings | grep 'libggml-htp-img-v'
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobiinfer-krea2-happy
+          path: Android-App/MobiInfer-Android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      - name: Publish APK as prerelease
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: krea2-happy-${{ github.run_number }}
+          name: MobiInfer Krea 2 happyyzy #${{ github.run_number }}
+          prerelease: true
+          files: Android-App/MobiInfer-Android/app/build/outputs/apk/debug/*.apk

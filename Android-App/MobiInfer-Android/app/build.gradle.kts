@@ -588,7 +588,7 @@ val buildImageGen = tasks.register("buildImageGen") {
     val sdSrcDir = File(repoRoot, "vendor/sdcpp-hexagon")
     // imagegen builds its own skels from the vendored ggml; they are staged
     // under libggml-htp-img-v<arch>.so (see the note in doLast).
-    val imageGenSkels = listOf("v73", "v75", "v79", "v81", "v85")
+    val imageGenSkels = listOf("v81")
     val imageGenTargets = listOf("imagegen") + imageGenSkels.map { "htp-$it" }
 
     val hexagonSdk = System.getenv("HEXAGON_SDK_ROOT")

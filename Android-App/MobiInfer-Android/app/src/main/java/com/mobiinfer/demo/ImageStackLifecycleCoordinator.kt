@@ -207,13 +207,13 @@ internal class ImageStackLifecycleCoordinator(
                 // on, direct conv on. IMAGEGEN_ALL_HTP=1 makes imagegen skip
                 // its MOSS-tuned "diffusion=disk,te=HTP0,vae=cpu" derivation
                 // (CPU VAE decode produced white frames).
-                engine.setNativeEnv("IMAGEGEN_ALL_HTP", if (isKrea2) "1" else "0")
-                engine.setNativeEnv("IMAGEGEN_KREA2_PROBE", if (isKrea2) "1" else "0")
-                engine.setNativeEnv("IMAGEGEN_KREA2_LINEAR_PROBE", if (isKrea2) "1" else "0")
+
+
+
                 // happyyzy's working Krea2 path uses manual RoPE math. Our fork
                 // adds a fused HTP ggml_rope_apply shortcut; disable it for Krea2
                 // so the math matches the validated implementation.
-                engine.setNativeEnv("GGML_HEXAGON_NO_ROPE_APPLY", if (isKrea2) "1" else "0")
+
                 engine.loadModel(
                     diffusionModelPath = LlamaEngine.modelPath(ctx, imageModel),
                     llmPath = LlamaEngine.imageTextEncoderPath(ctx, imageModel),

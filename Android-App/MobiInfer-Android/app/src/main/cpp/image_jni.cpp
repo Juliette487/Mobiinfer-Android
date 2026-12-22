@@ -319,7 +319,7 @@ Java_com_mobiinfer_demo_ImageEngine_nativeGenerate(
     gp.on_step              = step_trampoline;
     gp.on_step_user_data    = nullptr;
 
-    crit("generate start %dx%d steps=%d cfg=%.1f seed=%lld prompt=\"%.60s\"", width, height, steps, cfg, (long long) seed, brief.c_str());
+    crit("happy generate start %dx%d steps=%d cfg=%.1f seed=%lld", width, height, steps, cfg, (long long)seed);
     LOG_I("imagegen generate: %dx%d steps=%d cfg=%.1f seed=%lld prompt=\"%s\" -> %s",
           width, height, steps, cfg, (long long) seed, brief.c_str(), out.c_str());
 
