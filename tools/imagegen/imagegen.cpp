@@ -26,9 +26,32 @@ void trace(const char* fmt, ...) {
     for (char* p = line; *p; ++p) if (*p == '\n' || *p == '\r') *p = ' ';
     trace_cb(line, trace_data);
 }
+void memory_snapshot(const char* phase) {
+    long long available = -1, rss = -1, peak = -1;
+    char line[256];
+    if (FILE* f = fopen("/proc/meminfo", "r")) {
+        while (fgets(line, sizeof(line), f)) {
+            if (sscanf(line, "MemAvailable: %lld kB", &available) == 1) break;
+        }
+        fclose(f);
+    }
+    if (FILE* f = fopen("/proc/self/status", "r")) {
+        while (fgets(line, sizeof(line), f)) {
+            long long value;
+            if (sscanf(line, "VmRSS: %lld kB", &value) == 1) rss = value;
+            if (sscanf(line, "VmHWM: %lld kB", &value) == 1) peak = value;
+        }
+        fclose(f);
+    }
+    trace("HAPPY_MEMORY phase=%s available_kb=%lld rss_kb=%lld peak_rss_kb=%lld", phase, available, rss, peak);
+}
 void log_cb(sd_log_level_t level, const char* text, void*) {
     if (!text) return;
+    if (active && strstr(text, "generating image:")) memory_snapshot("sampling_begin");
+    if (active && strstr(text, "decoding ")) memory_snapshot("decode_begin");
     if (active && (strstr(text, "decoding ") || strstr(text, "sampling completed"))) stage = IMAGEGEN_STAGE_DECODING;
+    // Never persist user prompt/token text in diagnostics.
+    if (strstr(text, "prompt") || strstr(text, "parse '") || strstr(text, "tokens [")) return;
     trace("[happy:%d] %s", (int)level, text);
 }
 void progress(int step, int total, float seconds, void*) {
@@ -60,8 +83,10 @@ imagegen_ctx* imagegen_init(const imagegen_params* p) {
     s.backend = p->backend; s.n_threads = 4;
     s.enable_mmap = p->enable_mmap;
     s.flash_attn = true; s.diffusion_flash_attn = true; s.vae_conv_direct = true;
-    // Deliberately leave params_backend empty: match the reference auto-fit recipe.
-    trace("HAPPY_ENGINE sdcpp=1204a2d4cdebe9aae012d1e06a61e5e0a978e1c1 ggml=f0ac7d87039573d032db5382e3d211127eac7ea2 backend=%s threads=4 fa=on vae_conv_direct=on params=auto", s.backend ? s.backend : "auto");
+    // Upstream's documented low-memory option: release TE weight residency
+    // after encoding while keeping TE execution on HTP.
+    s.params_backend = "te=disk";
+    trace("HAPPY_ENGINE sdcpp=1204a2d4cdebe9aae012d1e06a61e5e0a978e1c1 ggml=f0ac7d87039573d032db5382e3d211127eac7ea2 backend=%s threads=4 fa=on vae_conv_direct=on params=te=disk", s.backend ? s.backend : "auto");
     loading = p;
     sd_ctx_t* sd = nullptr;
     try { sd = new_sd_ctx(&s); } catch (...) { loading = nullptr; throw; }
@@ -84,11 +109,14 @@ bool imagegen_generate(imagegen_ctx* c, const imagegen_gen_params* p, const char
     g.sample_params.guidance.txt_cfg = p->cfg_scale;
     g.sample_params.sample_method = EULER_SAMPLE_METHOD;
     g.seed = p->seed < 0 ? (std::random_device{}() & 0x7fffffff) : (p->seed & 0xffffffffLL);
-    // Reference 1K run uses direct untiled decode, no parameter offload.
-    g.vae_tiling_params.enabled = false;
+    // Honor the host's memory-aware tiling decision instead of forcing off.
+    g.vae_tiling_params.enabled = p->vae_tiling;
+    trace("HAPPY_MEMORY vae_tiling=%d width=%d height=%d", p->vae_tiling, g.width, g.height);
     active = p; owner = c; stage = IMAGEGEN_STAGE_ENCODING; ActiveGuard guard;
     sd_image_t* images = nullptr; int count = 0;
+    memory_snapshot("generation_begin");
     bool generated = generate_image(c->sd, &g, &images, &count);
+    memory_snapshot("generation_return");
     struct ImagesGuard { sd_image_t* images; int count; ~ImagesGuard() { free_sd_images(images, count); } } cleanup{images, count};
     if (!generated || !images || count < 1 || !images[0].data) {
         if (err) *err = "happy generate_image failed (see native log)";
