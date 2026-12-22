@@ -91,24 +91,19 @@ struct GGMLRunnerContext {
         if (!krea2_linear_probe || debug_tensors == nullptr || tensor == nullptr || ggml_nelements(tensor) == 0) {
             return;
         }
-        const int64_t count = std::min<int64_t>(64, ggml_nelements(tensor));
-        const int64_t offsets[3] = {0, std::max<int64_t>(0, (ggml_nelements(tensor) - count) / 2),
-                                    std::max<int64_t>(0, ggml_nelements(tensor) - count)};
-        if (tensor->type != GGML_TYPE_F32 && tensor->type != GGML_TYPE_F16 && tensor->type != GGML_TYPE_BF16) {
-            return;
+        ggml_tensor* probe = tensor;
+        if (!ggml_is_contiguous(probe)) {
+            probe = ggml_cont(ggml_ctx, probe);
         }
-        for (int i = 0; i < 3; ++i) {
-            ggml_tensor* sample = ggml_view_1d(ggml_ctx, tensor, count, offsets[i] * ggml_type_size(tensor->type) / ggml_blck_size(tensor->type));
-            if (sample->type != GGML_TYPE_F32) {
-                sample = ggml_cast(ggml_ctx, sample, GGML_TYPE_F32);
-            }
-            sample = ggml_cont(ggml_ctx, sample);
-            if (graph != nullptr) {
-                ggml_build_forward_expand(graph, sample);
-            }
-            ggml_set_output(sample);
-            debug_tensors->push_back({sample, "KREA2_LINEAR_PROBE:" + name + ":sample" + std::to_string(i)});
+        if (probe->type != GGML_TYPE_F32) {
+            probe = ggml_cast(ggml_ctx, probe, GGML_TYPE_F32);
         }
+        ggml_tensor* sum = ggml_sum(ggml_ctx, probe);
+        ggml_set_output(sum);
+        if (graph != nullptr) {
+            ggml_build_forward_expand(graph, sum);
+        }
+        debug_tensors->push_back({sum, "KREA2_LINEAR_SUM:" + name});
     }
 
     void capture_tensor(const std::string& name, ggml_tensor* tensor) {

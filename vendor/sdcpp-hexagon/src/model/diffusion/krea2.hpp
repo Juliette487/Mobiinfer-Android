@@ -655,6 +655,7 @@ namespace Krea2 {
             }
             int64_t ref_len = img->ne[1] - img_len;
             img             = first->forward(ctx, img);
+            ctx->capture_probe_tensor("img_in", img);
 
             auto t    = ggml_ext_timestep_embedding(ctx->ggml_ctx, timestep, static_cast<int>(config.timestep_dim), 10000, 1000.f);
             t         = tmlp->forward(ctx, t);
@@ -672,7 +673,9 @@ namespace Krea2 {
             }
 
             auto txt        = txtfusion->forward(ctx, context);
+            ctx->capture_probe_tensor("txtfusion.out", txt);
             txt             = txtmlp->forward(ctx, txt);
+            ctx->capture_probe_tensor("txtmlp.out", txt);
             int64_t txt_len = txt->ne[1];
 
             auto hidden_states = ggml_concat(ctx->ggml_ctx, txt, img, 1);
@@ -680,6 +683,7 @@ namespace Krea2 {
             for (int i = 0; i < config.layers; ++i) {
                 auto block    = std::dynamic_pointer_cast<KreaSingleStreamBlock>(blocks["blocks." + std::to_string(i)]);
                 hidden_states = block->forward(ctx, hidden_states, tvec, pe, tvec_0, ref_start);
+                ctx->capture_probe_tensor("blocks." + std::to_string(i) + ".out", hidden_states);
                 sd::ggml_graph_cut::mark_graph_cut(hidden_states, "krea2.blocks." + std::to_string(i), "hidden_states");
             }
 

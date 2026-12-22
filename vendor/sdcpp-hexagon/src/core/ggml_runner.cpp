@@ -543,6 +543,7 @@ GGMLRunnerContext GGMLRunner::get_context(ggml_cgraph* graph) {
     runner_ctx.circular_y_enabled    = circular_y_enabled;
     runner_ctx.weight_adapter        = weight_adapter;
     runner_ctx.debug_tensors         = &debug_tensors;
+    runner_ctx.krea2_linear_probe    = krea2_linear_probe;
     runner_ctx.get_cache_tensor      = [this](const std::string& name) {
         return this->get_cache_tensor_by_name(name);
     };
@@ -966,6 +967,13 @@ bool GGMLRunner::execute_segment(ggml_cgraph* graph, int n_threads) {
                     first_krea2_nonfinite = true;
                     LOG_ERROR("KREA2_LINEAR_FIRST_NONFINITE name=%s sample_index=%" PRId64 " nan=%" PRId64 " inf=%" PRId64,
                               entry.second.c_str(), first_bad, nan, inf);
+                }
+            } else if (entry.second.rfind("KREA2_LINEAR_SUM:", 0) == 0) {
+                const float sum_value = debug_tensor.data()[0];
+                if (!std::isfinite(sum_value) && !first_krea2_nonfinite) {
+                    first_krea2_nonfinite = true;
+                    LOG_ERROR("KREA2_LINEAR_FIRST_NONFINITE name=%s sum=%.9g nan=1",
+                              entry.second.c_str(), sum_value);
                 }
             }
         }
