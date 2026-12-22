@@ -201,21 +201,20 @@ internal class ImageStackLifecycleCoordinator(
         val loadStart = SystemClock.elapsedRealtime()
         val ok = try {
             withContext(Dispatchers.IO) {
+                val isKrea2 = imageModel.id.startsWith("sd-krea2")
+                // Krea 2 follows the validated Hexagon recipe: TE, DiT and VAE
+                // all on HTP0 with auto-fit params placement, flash attention
+                // on, direct conv on. IMAGEGEN_ALL_HTP=1 makes imagegen skip
+                // its MOSS-tuned "diffusion=disk,te=HTP0,vae=cpu" derivation
+                // (CPU VAE decode produced white frames).
+                engine.setNativeEnv("IMAGEGEN_ALL_HTP", if (isKrea2) "1" else "0")
                 engine.loadModel(
                     diffusionModelPath = LlamaEngine.modelPath(ctx, imageModel),
                     llmPath = LlamaEngine.imageTextEncoderPath(ctx, imageModel),
                     vaePath = LlamaEngine.imageVaePath(ctx, imageModel),
                     tokenizerPath = LlamaEngine.imageTokenizerPath(ctx, imageModel),
                     nThreads = 0,
-                    // Krea 2: DiT + TE run on HTP (validated MXFP4/Q4_0 weights),
-                    // but our sdcpp-hexagon fork hangs in the HTP Wan-VAE decode
-                    // (no direct-conv/fused upscale path like happyyzy's fork),
-                    // so decode the VAE on CPU for now.
-                    backend = if (imageModel.id.startsWith("sd-krea2")) {
-                        "diffusion=HTP0,te=HTP0,vae=cpu"
-                    } else {
-                        "diffusion=HTP0,te=HTP0,vae=HTP0"
-                    },
+                    backend = "diffusion=HTP0,te=HTP0,vae=HTP0",
                 )
             }
         } finally {
