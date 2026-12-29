@@ -415,6 +415,28 @@
                 app:strokeColor="@color/think_toggle_stroke"
                 app:strokeWidth="1dp"
                 android:contentDescription="@string/think_toggle" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_lora"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginStart="6dp"
+                android:layout_gravity="center_vertical"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="9dp"
+                android:stateListAnimator="@null"
+                android:text="@string/lora_toggle"
+                android:textColor="@color/think_toggle_text"
+                android:textSize="11sp"
+                app:backgroundTint="@color/think_toggle_background"
+                app:cornerRadius="14dp"
+                app:rippleColor="@android:color/transparent"
+                app:strokeColor="@color/think_toggle_stroke"
+                app:strokeWidth="1dp" />
         </LinearLayout>
 
         <!-- Attached local document preview chip (TXT / MD / DOCX / PDF). -->

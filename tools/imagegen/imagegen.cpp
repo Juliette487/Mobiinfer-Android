@@ -16,6 +16,7 @@
 #include <cstdarg>
 #include <cstddef>
 #include <cstdio>
+#include <fstream>
 #include <cstdlib>
 #include <cstring>
 #include <chrono>
@@ -940,6 +941,34 @@ IMAGEGEN_API bool imagegen_generate(imagegen_ctx * ctx,
             sd_img_gen_params_t gp;
             sd_img_gen_params_init(&gp);
 
+            std::vector<sd_lora_t> loras;
+            std::vector<std::string> lora_paths;
+            const char * lora_dir = getenv("IMAGEGEN_LORA_DIR");
+            if (lora_dir != nullptr && lora_dir[0] != '\0') {
+                std::ifstream list(std::string(lora_dir) + "/lora_selected.txt");
+                std::string line;
+                lora_paths.reserve(32);
+                while (std::getline(list, line) && loras.size() < 32) {
+                    auto tab = line.find('\t');
+                    if (tab == std::string::npos) continue;
+                    std::string name = line.substr(0, tab);
+                    if (name.empty() || name.find("..") != std::string::npos || name.find('/') != std::string::npos) continue;
+                    float scale = 1.0f;
+                    try { scale = std::stof(line.substr(tab + 1)); } catch (...) { continue; }
+                    std::string path = std::string(lora_dir) + "/lora/" + name;
+                    lora_paths.push_back(path);
+                    sd_lora_t l{};
+                    l.is_high_noise = false;
+                    l.multiplier = scale;
+                    l.path = lora_paths.back().c_str();
+                    loras.push_back(l);
+                }
+            }
+            if (!loras.empty()) {
+                gp.loras = loras.data();
+                gp.lora_count = (uint32_t) loras.size();
+                imagegen_trace("imagegen LoRA count=%u", gp.lora_count);
+            }
             gp.prompt          = params->prompt != nullptr ? params->prompt : "";
             gp.negative_prompt = params->negative_prompt;
             gp.width           = params->width  > 0 ? params->width  : 512;

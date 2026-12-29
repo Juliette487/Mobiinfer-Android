@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnImage: ImageButton
     private lateinit var btnDocument: ImageButton
     private lateinit var btnThink: MaterialButton
+    private lateinit var btnLora: MaterialButton
     private lateinit var layoutDocumentAttachment: View
     private lateinit var tvDocumentName: TextView
     private lateinit var tvDocumentMeta: TextView
@@ -693,6 +694,9 @@ class MainActivity : AppCompatActivity() {
         btnImage = findViewById(R.id.btn_image)
         btnDocument = findViewById(R.id.btn_document)
         btnThink = findViewById(R.id.btn_think)
+        btnLora = findViewById(R.id.btn_lora)
+        updateLoraButton()
+        btnLora.setOnClickListener { showLoraDialog() }
         layoutDocumentAttachment = findViewById(R.id.layout_document_attachment)
         tvDocumentName = findViewById(R.id.tv_document_name)
         tvDocumentMeta = findViewById(R.id.tv_document_meta)
@@ -2372,4 +2376,62 @@ class MainActivity : AppCompatActivity() {
         private val pendingLocaleRestoreConversationId =
             java.util.concurrent.atomic.AtomicReference<String?>(null)
     }
+    private fun updateLoraButton() {
+        if (!::btnLora.isInitialized) return
+        val n = KreaLoraStore.loadSelected(applicationContext).size
+        btnLora.text = if (n == 0) getString(R.string.lora_toggle) else "LoRA · $n"
+    }
+
+    private fun showLoraDialog() {
+        val files = KreaLoraStore.available(this)
+        if (files.isEmpty()) {
+            Toast.makeText(this, R.string.lora_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = KreaLoraStore.loadSelected(this)
+        val density = resources.displayMetrics.density
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val pad = (16 * density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val rows = mutableListOf<Triple<String, android.widget.CheckBox, android.widget.EditText>>()
+        files.forEach { file ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val cb = android.widget.CheckBox(this).apply {
+                text = file.name
+                isChecked = selected.containsKey(file.name)
+            }
+            val et = android.widget.EditText(this).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setText(selected[file.name]?.toString() ?: "1.0")
+                layoutParams = android.widget.LinearLayout.LayoutParams((72 * density).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+            row.addView(cb, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(et)
+            container.addView(row)
+            rows.add(Triple(file.name, cb, et))
+        }
+        val scroller = android.widget.ScrollView(this).apply { addView(container) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.lora_dialog_title)
+            .setView(scroller)
+            .setPositiveButton(R.string.confirm) { _, _ ->
+                val map = LinkedHashMap<String, Float>()
+                rows.forEach { (name, cb, et) ->
+                    if (cb.isChecked) {
+                        val v = et.text.toString().toFloatOrNull() ?: 1f
+                        map[name] = v.coerceIn(-2f, 2f)
+                    }
+                }
+                KreaLoraStore.saveSelected(applicationContext, map)
+                updateLoraButton()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
 }

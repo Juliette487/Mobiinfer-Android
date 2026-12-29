@@ -135,8 +135,8 @@ android {
         // to the WebP icons in mipmap-{m,h,xh,xxh,xxxh}dpi/.
         minSdk = 24
         targetSdk = 36
-        versionCode = 34
-        versionName = "0.5.14"
+        versionCode = 35
+        versionName = "0.5.14-lora"
 
         // Where UpdateChecker looks for the update manifest. Kept out of the
         // Kotlin source so the endpoint can move without editing code:
@@ -275,6 +275,12 @@ android {
     // If those properties aren't set the release build still works but produces
     // an unsigned apk - useful e.g. on CI without secrets.
     signingConfigs {
+        create("kreaDebug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val keystorePath = providers.gradleProperty("MINICPMV_KEYSTORE").orNull
             if (!keystorePath.isNullOrBlank()) {
@@ -302,9 +308,9 @@ android {
 
     buildTypes {
         debug {
-            // Debug builds ship on their own update channel (see update.json's
-            // "debug" block); the suffix keeps them distinguishable on-device.
-            versionNameSuffix = "-debug"
+            versionNameSuffix = "-debug-lora"
+            applicationIdSuffix = ".kreadev"
+            signingConfig = signingConfigs.getByName("kreaDebug")
         }
         release {
             // Keep ProGuard/R8 disabled: the app calls native JNI symbols and

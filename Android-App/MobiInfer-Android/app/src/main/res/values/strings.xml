@@ -939,4 +939,7 @@
     <string name="local_import_delete">Delete the imported copy of %1$s? The original files will be kept.</string>
     <string name="local_import_removed">Local model removed</string>
     <string name="local_import_label">Local</string>
+    <string name="lora_toggle">LoRA</string>
+    <string name="lora_dialog_title">LoRA 选择</string>
+    <string name="lora_empty">files/lora 下没有 safetensors 文件</string>
 </resources>

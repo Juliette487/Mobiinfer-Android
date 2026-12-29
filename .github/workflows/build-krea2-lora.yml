@@ -1,0 +1,64 @@
+name: Build MobiInfer 0.5.14 Krea2 LoRA debug
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "krea2-lora514" ]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android packages
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
+          test -n "$SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36.1" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;4.1.2"
+      - name: Install Hexagon SDK Community Edition 6.7.0.0
+        run: |
+          curl -L --retry 3 -o /tmp/hexagon-sdk.tar.xz \
+            https://github.com/snapdragon-toolchain/hexagon-sdk/releases/download/v6.7.0.0/hexagon-sdk-v6.7.0.0-amd64-lnx.tar.xz
+          echo "00725fc449916d7b9af2c2a3c6b54d61f3c872d5dbc1d3ca3fd2f839b1d5dc70  /tmp/hexagon-sdk.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/hexagon"
+          tar -xJf /tmp/hexagon-sdk.tar.xz -C "$HOME/hexagon"
+          rm -f /tmp/hexagon-sdk.tar.xz
+          HTOOLS=$(find "$HOME/hexagon" -type d -name 'HEXAGON_Tools' | head -n 1)
+          test -n "$HTOOLS"
+          TOOLS_ROOT=$(find "$HTOOLS" -maxdepth 1 -mindepth 1 -type d | sort | tail -n 1)
+          test -n "$TOOLS_ROOT"
+          SDK_ROOT=$(cd "$TOOLS_ROOT/../../.." && pwd)
+          echo "HEXAGON_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "HEXAGON_TOOLS_ROOT=$TOOLS_ROOT" >> "$GITHUB_ENV"
+      - name: Install fixed debug keystore
+        run: |
+          base64 -d .github/debug.keystore.b64 > Android-App/MobiInfer-Android/app/debug.keystore
+          chmod 600 Android-App/MobiInfer-Android/app/debug.keystore
+      - name: Build debug APK
+        working-directory: Android-App/MobiInfer-Android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace -PnativeBuildJobs=2
+      - name: Verify APK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APK=$(find Android-App/MobiInfer-Android/app/build/outputs/apk/debug -name '*.apk' | head -1)
+          "$SDK/build-tools/36.0.0/aapt" dump badging "$APK" | head -1
+          "$SDK/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          unzip -p "$APK" lib/arm64-v8a/libstable-diffusion.so | strings | grep -q 'libggml-htp-img-v'
+          unzip -p "$APK" lib/arm64-v8a/libimagegen.so | strings | grep -q 'IMAGEGEN_LORA_DIR'
+      - name: Publish APK
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: krea2-lora-${{ github.run_number }}
+          name: MobiInfer 0.5.14 Krea2 LoRA #${{ github.run_number }}
+          prerelease: true
+          files: Android-App/MobiInfer-Android/app/build/outputs/apk/debug/*.apk

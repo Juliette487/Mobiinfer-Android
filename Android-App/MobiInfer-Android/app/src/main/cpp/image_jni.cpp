@@ -638,6 +638,7 @@ Java_com_mobiinfer_demo_ImageEngine_nativeConfigureRuntime(
             path += "pipeline.log";
             std::lock_guard<std::mutex> lock(g_log_path_mutex);
             g_pipeline_log_path = std::move(path);
+            setenv("IMAGEGEN_LORA_DIR", files_dir.c_str(), 1);
         }
 
         const std::string merged_adsp = mobiinfer::android_ensure_adsp_library_path(adsp_dir.c_str());

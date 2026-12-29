@@ -909,6 +909,37 @@ data class ModelInfo(
                     "tokenizer.json" to 19_989_325L
                 )
             ),
+            // Krea 2 Turbo MXFP4 MoE (our downloaded model, id must stay sd-krea2-turbo)
+            ModelInfo(
+                id = "sd-krea2-turbo",
+                displayName = "Krea 2 Turbo (MXFP4)",
+                descriptionResName = "model_desc_krea2_turbo_q4",
+                ggufFileName = "krea2_turbo-mxfp4_moe.gguf",
+                hfRepo = "gguf-org/krea-2-gguf",
+                hfBranch = "main",
+                extraFiles = listOf(
+                    "Qwen_Qwen3-VL-4B-Instruct-Q4_0.gguf",
+                    "wan_2.1_vae.safetensors"
+                ),
+                extraFileSources = mapOf(
+                    "Qwen_Qwen3-VL-4B-Instruct-Q4_0.gguf" to ExtraFileSource(
+                        hfRepo = "bartowski/Qwen_Qwen3-VL-4B-Instruct-GGUF",
+                        hfBranch = "main",
+                        remotePath = "Qwen_Qwen3-VL-4B-Instruct-Q4_0.gguf"
+                    ),
+                    "wan_2.1_vae.safetensors" to ExtraFileSource(
+                        hfRepo = "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
+                        remotePath = "split_files/vae/wan_2.1_vae.safetensors"
+                    )
+                ),
+                ggufBytes = 6_837_146_720L,
+                defaultSteps = 8,
+                defaultCfg = 1.0f,
+                extraFileBytes = mapOf(
+                    "Qwen_Qwen3-VL-4B-Instruct-Q4_0.gguf" to 2_375_774_112L,
+                    "wan_2.1_vae.safetensors" to 253_815_318L
+                )
+            ),
             // Krea 2 Turbo Q4_K_M (8-step distilled text-to-image, #366).
             // Built into upstream stable-diffusion.cpp (VERSION_KREA2). Uses
             // Qwen3-VL-4B (built-in tokenizer, no external tokenizer.json) and
